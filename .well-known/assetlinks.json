@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.okyl75.twa",
+        "sha256_cert_fingerprints": ["A6:33:E9:D3:10:05:09:AF:A7:91:15:7E:90:58:32:68:F0:01:68:1B:76:64:61:B7:48:63:D2:2F:C8:7F:F5:1E"]
+      }
+    }]
