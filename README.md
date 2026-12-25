@@ -1,2 +1,6 @@
 # Detectorismo-global
-Ayuda en tiempo real de donde se puede usar un detector de metales sin tener problemas legales.
+
+Mapa interactivo y guía orientativa para consultar zonas y normativas de detección metálica según ubicación y radio de búsqueda.
+
+## Aviso legal
+La información, el semáforo por punto y las consultas asistidas son orientativos y no reemplazan la normativa nacional, provincial, municipal, áreas protegidas ni el permiso expreso del propietario.
