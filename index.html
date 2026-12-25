@@ -1048,5 +1048,12 @@
         rulesModal.addEventListener('click', function (e) { if (e.target === rulesModal) closeRulesModal(); });
     });
     </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/Detectorismo-global/sw.js');
+    });
+  }
+</script>
 </body>
 </html>
