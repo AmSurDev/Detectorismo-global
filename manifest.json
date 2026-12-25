@@ -2,6 +2,7 @@
   "name": "Detectorismo Global",
   "short_name": "Detectorismo",
   "description": "Mapa interactivo y guía orientativa para consultar zonas y normativas de detección metálica según ubicación y radio de búsqueda.",
+  "id": "/Detectorismo-global/",
   "start_url": "/Detectorismo-global/",
   "scope": "/Detectorismo-global/",
   "display": "standalone",
