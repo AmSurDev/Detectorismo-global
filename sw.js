@@ -1,4 +1,4 @@
-const CACHE_NAME = 'detectorismo-v2';
+const CACHE_NAME = 'detectorismo-v3';
 const ASSETS = [
   '/Detectorismo-global/',
   '/Detectorismo-global/index.html',
