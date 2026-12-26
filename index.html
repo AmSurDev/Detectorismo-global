@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="/Detectorismo-global/icon-192.png">
     <title>Detectorismo Global · Normativa Mundial</title>
 
     <!-- Tailwind CSS -->
@@ -177,17 +178,22 @@
                 <button id="layer-sat" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white transition cursor-pointer">Satélite</button>
             </div>
 
-            <button id="btn-inspect-center" type="button" class="pointer-events-auto flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-lg border border-sky-400/50 transition cursor-pointer">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                </svg>
-                <span>Consultar centro</span>
-            </button>
+            <div class="pointer-events-auto flex items-center gap-1.5">
+                <button id="btn-inspect-center" type="button" class="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-lg border border-sky-400/50 transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    <span>Consultar centro</span>
+                </button>
+                <button id="btn-toggle-info" type="button" title="Mostrar / ocultar información del punto" aria-label="Información del punto" class="w-9 h-9 rounded-full bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold text-sm shadow-lg border-2 border-white flex items-center justify-center transition cursor-pointer">
+                    i
+                </button>
+            </div>
         </div>
 
         <!-- Tarjeta Flotante de Consulta Inteligente del Punto -->
-        <div id="dynamic-inspect-card" class="hidden absolute top-28 left-3 right-3 sm:left-auto sm:right-3 sm:w-80 md:w-96 z-30 bg-white/98 backdrop-blur-md border border-slate-300 rounded-2xl shadow-2xl overflow-hidden select-text"></div>
+        <div id="dynamic-inspect-card" class="hidden absolute top-28 left-3 right-3 sm:left-auto sm:right-3 sm:w-80 md:w-96 z-30 bg-white border border-slate-300 rounded-2xl shadow-2xl overflow-hidden select-text"></div>
 
         <!-- Panel Flotante Inferior: Centro y Radio -->
         <div class="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-80 md:w-96 z-20 pointer-events-none">
@@ -312,8 +318,6 @@
 
     <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Opcional: si algún día ponés un Worker/proxy gratuito propio (ej. Cloudflare Workers), pegá su URL acá.
-        // En GitHub Pages puro dejalo vacío para usar el resumen legal local sin errores.
         const AI_PROXY_URL = '';
 
         const LEGAL_DB = {
@@ -477,7 +481,6 @@
         let lastInspectedLatLng = null;
         let lastInspectContext = null;
         let isInspecting = false;
-        let lastZoomInspectTime = 0;
 
         try {
             const savedCenter = JSON.parse(localStorage.getItem('dg_last_center') || 'null');
@@ -881,10 +884,6 @@
 
             document.getElementById('btn-close-inspect').addEventListener('click', function () {
                 inspectCard.classList.add('hidden');
-                if (inspectMarker && map) {
-                    map.removeLayer(inspectMarker);
-                    inspectMarker = null;
-                }
             });
 
             document.getElementById('btn-ask-ai-law').addEventListener('click', askGeminiLaw);
@@ -955,11 +954,6 @@
                 fillOpacity: 0.75
             }).addTo(map);
 
-            if (!updateGlobalCountry) {
-                inspectCard.classList.remove('hidden');
-                inspectCard.innerHTML = '<div class="p-4 text-xs font-medium text-slate-600">Consultando OpenStreetMap y normativa local...</div>';
-            }
-
             try {
                 const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&zoom=18&addressdetails=1';
                 const r = await fetch(url, { headers: { 'Accept-Language': 'es' } });
@@ -970,6 +964,9 @@
                     setCountryUI(addr.country_code, addr.country, addr.state || addr.province, addr.city || addr.town || addr.village);
                 }
                 showInspectCard(classifyGlobalPlace(data, distKm), distKm);
+                if (updateGlobalCountry) {
+                    inspectCard.classList.add('hidden');
+                }
             } catch (e) {
                 showInspectCard({
                     headerClass: 'bg-amber-500',
@@ -981,9 +978,26 @@
                     lawInfo: LEGAL_DB.default,
                     context: { countryCode: currentCountryCode, country: currentCountryName, region: currentRegionName, city: currentCityName, placeName: lat.toFixed(4) + ', ' + lng.toFixed(4), placeType: 'desconocido' }
                 }, distKm);
+                if (updateGlobalCountry) {
+                    inspectCard.classList.add('hidden');
+                }
             } finally {
                 isInspecting = false;
             }
+        }
+
+        const btnToggleInfo = document.getElementById('btn-toggle-info');
+        if (btnToggleInfo) {
+            btnToggleInfo.addEventListener('click', function () {
+                if (!inspectCard.classList.contains('hidden')) {
+                    inspectCard.classList.add('hidden');
+                } else if (lastInspectContext) {
+                    inspectCard.classList.remove('hidden');
+                } else if (map) {
+                    const c = map.getCenter();
+                    inspectPoint(c.lat, c.lng, false);
+                }
+            });
         }
 
         if (map) {
@@ -994,13 +1008,53 @@
                 const c = map.getCenter();
                 inspectPoint(c.lat, c.lng, false);
             });
-            map.on('moveend', function () {
-                if (map.getZoom() < 13) return;
-                const now = Date.now();
-                if (now - lastZoomInspectTime < 2200) return;
-                lastZoomInspectTime = now;
-                const c = map.getCenter();
-                inspectPoint(c.lat, c.lng, false);
+        }
+
+        // =========================================================================
+        // 6B. PUNTOS DE REFERENCIA CON SEMÁFORO DE COLORES (PLAYAS, PLAZAS, PROHIBIDOS)
+        // =========================================================================
+        const COLOR_MAP = {
+            playa:     { color: '#10b981', label: 'Playa' },
+            permiso:   { color: '#f59e0b', label: 'Requiere permiso' },
+            plaza:     { color: '#f97316', label: 'Plaza / Parque' },
+            prohibido: { color: '#e11d48', label: 'Prohibido / Reserva' }
+        };
+
+        const SPOTS = [
+            { name: 'Monte Hermoso (Playa)', coords: [-38.9936, -61.2877], cat: 'playa', note: 'Tolerado en playa turística fuera de reservas (solo pérdida reciente).' },
+            { name: 'Pehuen Co (Playa turística)', coords: [-39.0046, -61.5567], cat: 'playa', note: 'Evitar estrictamente la zona de huellas fósiles y reserva.' },
+            { name: 'Reserva Natural Pehuen Co - Monte Hermoso', coords: [-38.9990, -61.4950], cat: 'prohibido', note: 'Yacimiento paleontológico protegido (Ley Prov. 10.907). Prohibido excavar.' },
+            { name: 'Balneario Arroyo Pareja', coords: [-38.9022, -62.0630], cat: 'playa', note: 'Playa pública. Respetar instalaciones y tapar cada pozo.' },
+            { name: 'Balneario Maldonado', coords: [-38.7556, -62.3091], cat: 'playa', note: 'Solo búsqueda superficial; verificar estado y ordenanzas locales.' },
+            { name: 'Mar del Plata (Playa Bristol)', coords: [-38.0055, -57.5426], cat: 'playa', note: 'Tolerado en playas públicas para pérdida reciente.' },
+            { name: 'Necochea (Playa)', coords: [-38.5791, -58.7380], cat: 'playa', note: 'Tolerado fuera de áreas protegidas.' },
+            { name: 'Claromecó (Playa)', coords: [-38.8601, -60.0752], cat: 'playa', note: 'Playa turística habilitada.' },
+            { name: 'Parque de Mayo (Bahía Blanca)', coords: [-38.6987, -62.2633], cat: 'plaza', note: 'Espacio verde urbano. Consultar ordenanza municipal y no dañar césped.' },
+            { name: 'Plaza Rivadavia (Bahía Blanca)', coords: [-38.7183, -62.2660], cat: 'plaza', note: 'Plaza histórica céntrica. No excavar.' },
+            { name: 'Parque Provincial Ernesto Tornquist (Sierra de la Ventana)', coords: [-38.0638, -61.9587], cat: 'prohibido', note: 'Área natural protegida. Prohibida la detección y extracción.' },
+            { name: 'Base Naval Puerto Belgrano', coords: [-38.8856, -62.1030], cat: 'prohibido', note: 'Zona militar restringida.' },
+            { name: 'Aeropuerto Comandante Espora', coords: [-38.7250, -62.1693], cat: 'prohibido', note: 'Zona aeroportuaria restringida.' }
+        ];
+
+        if (map) {
+            const spotsLayer = L.layerGroup().addTo(map);
+            SPOTS.forEach(function (spot) {
+                const style = COLOR_MAP[spot.cat] || COLOR_MAP.permiso;
+                const marker = L.circleMarker(spot.coords, {
+                    radius: 8,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: style.color,
+                    fillOpacity: 0.92
+                }).addTo(spotsLayer);
+
+                marker.bindPopup(
+                    '<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.4;min-width:180px;">' +
+                        '<div style="font-weight:700;color:#0f172a;">' + spot.name + '</div>' +
+                        '<div style="display:inline-block;margin:4px 0;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;color:#fff;background:' + style.color + ';">' + style.label + '</div>' +
+                        '<div style="color:#334155;">' + spot.note + '</div>' +
+                    '</div>'
+                );
             });
         }
 
@@ -1048,12 +1102,12 @@
         rulesModal.addEventListener('click', function (e) { if (e.target === rulesModal) closeRulesModal(); });
     });
     </script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/Detectorismo-global/sw.js');
-    });
-  }
-</script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/Detectorismo-global/sw.js');
+        });
+      }
+    </script>
 </body>
 </html>
