@@ -623,6 +623,10 @@
                     }
                 }
             }
+
+            if (typeof refreshGlobalSpotsInRadius === 'function') {
+                refreshGlobalSpotsInRadius();
+            }
         }
 
         function setCountryUI(code, countryName, regionName, cityName) {
@@ -1011,7 +1015,7 @@
         }
 
         // =========================================================================
-        // 6B. PUNTOS DE REFERENCIA CON SEMÁFORO DE COLORES (PLAYAS, PLAZAS, PROHIBIDOS)
+        // 6B. PUNTOS GLOBALES DINÁMICOS DENTRO DEL RADIO (REFERENCIA + OVERPASS OSM)
         // =========================================================================
         const COLOR_MAP = {
             playa:     { color: '#10b981', label: 'Playa' },
@@ -1020,42 +1024,116 @@
             prohibido: { color: '#e11d48', label: 'Prohibido / Reserva' }
         };
 
-        const SPOTS = [
+        const GLOBAL_REFERENCE_SPOTS = [
             { name: 'Monte Hermoso (Playa)', coords: [-38.9936, -61.2877], cat: 'playa', note: 'Tolerado en playa turística fuera de reservas (solo pérdida reciente).' },
             { name: 'Pehuen Co (Playa turística)', coords: [-39.0046, -61.5567], cat: 'playa', note: 'Evitar estrictamente la zona de huellas fósiles y reserva.' },
-            { name: 'Reserva Natural Pehuen Co - Monte Hermoso', coords: [-38.9990, -61.4950], cat: 'prohibido', note: 'Yacimiento paleontológico protegido (Ley Prov. 10.907). Prohibido excavar.' },
-            { name: 'Balneario Arroyo Pareja', coords: [-38.9022, -62.0630], cat: 'playa', note: 'Playa pública. Respetar instalaciones y tapar cada pozo.' },
-            { name: 'Balneario Maldonado', coords: [-38.7556, -62.3091], cat: 'playa', note: 'Solo búsqueda superficial; verificar estado y ordenanzas locales.' },
+            { name: 'Reserva Natural Pehuen Co - Monte Hermoso', coords: [-38.9990, -61.4950], cat: 'prohibido', note: 'Yacimiento paleontológico protegido (Ley Prov. 10.907).' },
+            { name: 'Balneario Arroyo Pareja', coords: [-38.9022, -62.0630], cat: 'playa', note: 'Playa pública. Tapar cada pozo y respetar zonas restringidas.' },
             { name: 'Mar del Plata (Playa Bristol)', coords: [-38.0055, -57.5426], cat: 'playa', note: 'Tolerado en playas públicas para pérdida reciente.' },
-            { name: 'Necochea (Playa)', coords: [-38.5791, -58.7380], cat: 'playa', note: 'Tolerado fuera de áreas protegidas.' },
-            { name: 'Claromecó (Playa)', coords: [-38.8601, -60.0752], cat: 'playa', note: 'Playa turística habilitada.' },
-            { name: 'Parque de Mayo (Bahía Blanca)', coords: [-38.6987, -62.2633], cat: 'plaza', note: 'Espacio verde urbano. Consultar ordenanza municipal y no dañar césped.' },
-            { name: 'Plaza Rivadavia (Bahía Blanca)', coords: [-38.7183, -62.2660], cat: 'plaza', note: 'Plaza histórica céntrica. No excavar.' },
-            { name: 'Parque Provincial Ernesto Tornquist (Sierra de la Ventana)', coords: [-38.0638, -61.9587], cat: 'prohibido', note: 'Área natural protegida. Prohibida la detección y extracción.' },
+            { name: 'Parque de Mayo (Bahía Blanca)', coords: [-38.6987, -62.2633], cat: 'plaza', note: 'Espacio verde urbano. Consultar ordenanza municipal.' },
+            { name: 'Parque Provincial Ernesto Tornquist', coords: [-38.0638, -61.9587], cat: 'prohibido', note: 'Área natural protegida. Prohibida la detección.' },
             { name: 'Base Naval Puerto Belgrano', coords: [-38.8856, -62.1030], cat: 'prohibido', note: 'Zona militar restringida.' },
-            { name: 'Aeropuerto Comandante Espora', coords: [-38.7250, -62.1693], cat: 'prohibido', note: 'Zona aeroportuaria restringida.' }
+            { name: 'Playa de la Concha (San Sebastián)', coords: [43.3175, -1.9854], cat: 'playa', note: 'Verificar normativa autonómica y municipal vigente.' },
+            { name: 'Hyde Park (Londres)', coords: [51.5073, -0.1657], cat: 'plaza', note: 'Consultar normas de Royal Parks antes de prospectar.' },
+            { name: 'Virginia Beach Boardwalk (EE. UU.)', coords: [36.8476, -75.9746], cat: 'playa', note: 'Sujeto a ordenanzas locales y restricciones de temporada.' },
+            { name: 'Parque Ibirapuera (São Paulo)', coords: [-23.5874, -46.6576], cat: 'plaza', note: 'Espacio protegido urbano; evitar excavaciones.' }
         ];
 
-        if (map) {
-            const spotsLayer = L.layerGroup().addTo(map);
-            SPOTS.forEach(function (spot) {
-                const style = COLOR_MAP[spot.cat] || COLOR_MAP.permiso;
-                const marker = L.circleMarker(spot.coords, {
-                    radius: 8,
-                    color: '#ffffff',
-                    weight: 2,
-                    fillColor: style.color,
-                    fillOpacity: 0.92
-                }).addTo(spotsLayer);
+        const spotsLayer = map ? L.layerGroup().addTo(map) : null;
+        let overpassTimer = null;
+        let overpassAbort = null;
 
-                marker.bindPopup(
-                    '<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.4;min-width:180px;">' +
-                        '<div style="font-weight:700;color:#0f172a;">' + spot.name + '</div>' +
-                        '<div style="display:inline-block;margin:4px 0;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;color:#fff;background:' + style.color + ';">' + style.label + '</div>' +
-                        '<div style="color:#334155;">' + spot.note + '</div>' +
-                    '</div>'
-                );
+        function addSpotMarker(coords, name, cat, note) {
+            if (!spotsLayer) return;
+            const style = COLOR_MAP[cat] || COLOR_MAP.permiso;
+            const marker = L.circleMarker(coords, {
+                radius: 7,
+                color: '#ffffff',
+                weight: 2,
+                fillColor: style.color,
+                fillOpacity: 0.92
+            }).addTo(spotsLayer);
+
+            marker.bindPopup(
+                '<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.4;min-width:180px;">' +
+                    '<div style="font-weight:700;color:#0f172a;">' + name + '</div>' +
+                    '<div style="display:inline-block;margin:4px 0;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;color:#fff;background:' + style.color + ';">' + style.label + '</div>' +
+                    '<div style="color:#334155;">' + note + '</div>' +
+                '</div>'
+            );
+        }
+
+        function classifyOverpassElement(tags) {
+            tags = tags || {};
+            if (tags.military || tags.landuse === 'military' || tags.boundary === 'protected_area' || tags.leisure === 'nature_reserve' || tags.historic || tags.amenity === 'grave_yard') {
+                return { cat: 'prohibido', note: 'Sitio protegido, histórico, militar o cementerio (OSM). Verificar permiso oficial.' };
+            }
+            if (tags.natural === 'beach') {
+                return { cat: 'playa', note: 'Playa detectada en OSM. Verificar ordenanza local y evitar dunas protegidas.' };
+            }
+            if (tags.leisure === 'park' || tags.landuse === 'recreation_ground') {
+                return { cat: 'plaza', note: 'Parque o plaza (OSM). Consultar ordenanza municipal.' };
+            }
+            return null;
+        }
+
+        function refreshGlobalSpotsInRadius() {
+            if (!map || !spotsLayer) return;
+            spotsLayer.clearLayers();
+
+            GLOBAL_REFERENCE_SPOTS.forEach(function (spot) {
+                const dist = getDistanceKm(currentCenter, spot.coords);
+                if (dist <= currentRadiusKm) {
+                    addSpotMarker(spot.coords, spot.name, spot.cat, spot.note + ' (~' + dist + ' km)');
+                }
             });
+
+            clearTimeout(overpassTimer);
+            if (overpassAbort) overpassAbort.abort();
+
+            if (currentRadiusKm > 60) {
+                return;
+            }
+
+            overpassTimer = setTimeout(async function () {
+                const radiusMeters = Math.round(currentRadiusKm * 1000);
+                const lat = currentCenter[0];
+                const lng = currentCenter[1];
+                const query =
+                    '[out:json][timeout:12];(' +
+                    'nwr["natural"="beach"](around:' + radiusMeters + ',' + lat + ',' + lng + ');' +
+                    'nwr["leisure"="park"](around:' + radiusMeters + ',' + lat + ',' + lng + ');' +
+                    'nwr["leisure"="nature_reserve"](around:' + radiusMeters + ',' + lat + ',' + lng + ');' +
+                    'nwr["historic"](around:' + radiusMeters + ',' + lat + ',' + lng + ');' +
+                    'nwr["military"](around:' + radiusMeters + ',' + lat + ',' + lng + ');' +
+                    ');out center 80;';
+
+                overpassAbort = new AbortController();
+                try {
+                    const r = await fetch('https://overpass-api.de/api/interpreter', {
+                        method: 'POST',
+                        body: query,
+                        signal: overpassAbort.signal
+                    });
+                    if (!r.ok) return;
+                    const data = await r.json();
+                    const els = (data && data.elements) || [];
+                    const seen = new Set();
+
+                    els.forEach(function (el) {
+                        const c = el.center || (el.lat != null && el.lon != null ? { lat: el.lat, lon: el.lon } : null);
+                        if (!c) return;
+                        const info = classifyOverpassElement(el.tags);
+                        if (!info) return;
+                        const name = (el.tags && (el.tags.name || el.tags['name:es'])) || 'Zona detectada (OSM)';
+                        const key = name + '|' + c.lat.toFixed(3) + '|' + c.lon.toFixed(3);
+                        if (seen.has(key)) return;
+                        seen.add(key);
+                        addSpotMarker([c.lat, c.lon], name, info.cat, info.note);
+                    });
+                } catch (_err) {
+                }
+            }, 450);
         }
 
         const countryModal = document.getElementById('modal-country-law');
