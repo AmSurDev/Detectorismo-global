@@ -1,21 +1,21 @@
 {
+  "id": "/Detectorismo-global/",
   "name": "Detectorismo Global",
   "short_name": "Detectorismo",
-  "description": "Mapa interactivo y guía orientativa para consultar zonas y normativas de detección metálica según ubicación y radio de búsqueda.",
-  "id": "/Detectorismo-global/",
+  "description": "Mapa interactivo y guía orientativa para consultar zonas y normativas de detección metálica.",
   "start_url": "/Detectorismo-global/",
   "scope": "/Detectorismo-global/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
-  "lang": "es",
+  "orientation": "portrait-primary",
+  "categories": ["utilities", "navigation"],
   "icons": [
     {
       "src": "/Detectorismo-global/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/Detectorismo-global/icon-512.png",
