@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "io.github.okyl75.twa",
-        "sha256_cert_fingerprints": ["A6:33:E9:D3:10:05:09:AF:A7:91:15:7E:90:58:32:68:F0:01:68:1B:76:64:61:B7:48:63:D2:2F:C8:7F:F5:1E"]
+        "package_name": "com.amsurdev.detectorismoglobal",
+        "sha256_cert_fingerprints": ["37:B0:0C:54:5B:D8:7E:13:21:26:F7:86:9B:05:0A:7A:39:F0:64:72:44:0D:5B:DD:8C:77:8B:06:9D:0E:22:FC"]
       }
     }]
